@@ -1,0 +1,146 @@
+import React, { useRef, useState } from 'react';
+import {
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { TodoItem } from '@/components/TodoItem';
+import { useTodos, type When } from '@/hooks/useTodos';
+
+const WHENS: When[] = ['Today', 'Tomorrow', 'This Week'];
+
+const PRIMARY = '#6C5CE7';
+const TEXT = '#1F2937';
+const MUTED = '#9CA3AF';
+const BG = '#F9FAFB';
+
+export default function HomeScreen() {
+  const router = useRouter();
+  const { todos, add, toggle, remove, stats } = useTodos();
+  const [text, setText] = useState('');
+  const [when, setWhen] = useState<When>('Today');
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+
+  const submit = () => {
+    const title = text.trim();
+    if (!title) return;
+    add(title, when);
+    setText('');
+    inputRef.current?.focus();
+  };
+
+  const visible = todos.filter((t) => t.when === when);
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <View style={styles.header}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title}>Todo List</Text>
+          <Text style={styles.subtitle}>
+            {stats.pending === 0
+              ? 'All done. Enjoy your day!'
+              : `${stats.pending} left. Plan your day, get things done!`}
+          </Text>
+        </View>
+        <Pressable
+          onPress={() => router.push('/settings')}
+          hitSlop={12}
+          accessibilityLabel="Settings"
+        >
+          <Text style={styles.settings}>Settings</Text>
+        </Pressable>
+      </View>
+
+      <View style={styles.inputRow}>
+        <TextInput
+          ref={inputRef}
+          style={styles.input}
+          value={text}
+          onChangeText={setText}
+          onSubmitEditing={submit}
+          placeholder="Add a new task"
+          placeholderTextColor={MUTED}
+          returnKeyType="done"
+        />
+        <Pressable style={styles.addBtn} onPress={submit}>
+          <Text style={styles.addText}>Add</Text>
+        </Pressable>
+      </View>
+
+      <View style={styles.tabs}>
+        {WHENS.map((w) => {
+          const active = w === when;
+          return (
+            <Pressable
+              key={w}
+              onPress={() => setWhen(w)}
+              style={[styles.tab, active && styles.tabActive]}
+            >
+              <Text style={[styles.tabText, active && styles.tabTextActive]}>
+                {w}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <FlatList
+        data={visible}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={{ padding: 16, gap: 10 }}
+        ListEmptyComponent={
+          <Text style={styles.empty}>No tasks for {when}.</Text>
+        }
+        renderItem={({ item }) => (
+          <TodoItem
+            todo={item}
+            onToggle={() => toggle(item.id)}
+            onDelete={() => remove(item.id)}
+          />
+        )}
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: BG },
+  header: { flexDirection: 'row', alignItems: 'center', padding: 16 },
+  title: { fontSize: 28, fontWeight: '700', color: TEXT },
+  subtitle: { fontSize: 14, color: MUTED, marginTop: 4 },
+  settings: { color: PRIMARY, fontWeight: '600' },
+  inputRow: { flexDirection: 'row', paddingHorizontal: 16, gap: 8 },
+  input: {
+    flex: 1,
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    color: TEXT,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  addBtn: {
+    backgroundColor: PRIMARY,
+    borderRadius: 12,
+    paddingHorizontal: 18,
+    justifyContent: 'center',
+  },
+  addText: { color: '#fff', fontWeight: '700' },
+  tabs: { flexDirection: 'row', gap: 8, padding: 16 },
+  tab: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: '#E5E7EB',
+  },
+  tabActive: { backgroundColor: PRIMARY },
+  tabText: { color: TEXT, fontWeight: '600' },
+  tabTextActive: { color: '#fff' },
+  empty: { textAlign: 'center', color: MUTED, marginTop: 40 },
+});
